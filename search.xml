@@ -18,10 +18,10 @@ blockquote {
 <h2 id="介绍"><a href="#介绍" class="headerlink" title="介绍"></a>介绍</h2><p>​	DMZ（Demilitarized Zone，非军事区）在网络安全领域中，指的是一个与企业内网和互联网都保持隔离的中间缓冲区域。它主要用于部署需要对外开放的服务（如Web服务器、邮件网关、DNS等），以在保障访问便利性的同时有效防止攻击者通过这些公开服务渗透企业内网。</p>
 <p>​	在攻击者成功入侵DMZ服务器的情况下，由于DMZ与内网之间存在防火墙策略隔离，他们仍难以直接访问内部业务系统，从而起到“隔离缓冲、防御纵深”的作用。</p>
 <h2 id="部署"><a href="#部署" class="headerlink" title="部署"></a>部署</h2><p>​	典型的部署模式是将DMZ区和企业内网之间使用防火墙隔离，并在互联网和DMZ间部署防火墙，形成“三明治结构”：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250801/SK5A/572X422/v2-d1af88a5da1d50b4c420082ea2166ed0_r.png" alt="572X422/v2-d1af88a5da1d50b4c420082ea2166ed0_r.png"></p>
+<p><img src="/images/dmz/topology.png" alt="DMZ 三明治结构示意图"></p>
 <p>​	此时将网络划分为了三个区域，分别是互联网、DMZ区和内网区域，互联网通过防火墙访问相关服务器后，如果想要进入强隔离内网，需突破边界设备。</p>
 <p>​	在企业资金预算不足时，也常常采用一台防火墙部署，此时通对防火墙做策略控制，实现逻辑上的网络隔离：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250801/H6G2/1962X1434/image.png" alt="1962X1434/image.png"></p>
+<p><img src="/images/dmz/single-firewall.png" alt="单防火墙逻辑隔离示意图"></p>
 <p>​	</p>
 <p>​	</p>
 ]]></content>
@@ -52,44 +52,44 @@ blockquote {
 <p>0x01 前言   <br>&emsp;&emsp;在Web安全领域，XSS漏洞挖掘一直是安全研究人员关注的焦点。传统的XSS挖掘常常演变为与WAF的”猫鼠游戏”—— 要么凭借扎实的技术功底，不断突破各种过滤和防御机制；要么通过创新思维，发现那些被大多数人忽视的隐蔽注入点。本文将分享一次后者的实战案例，展示如何通过另辟蹊径的思路，成功发现并利用一处不同寻常的XSS漏洞。</p>
 <p>0x02 演示</p>
 <p>​	某学校系统的登录页面：</p>
-<img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/6Hyz/1080X479/640.png" title="登陆">
+<img src="/images/xss/01-login.png" title="登陆">
 
 <p>好消息，可以进行账号注册，立马注册一个账号登录进行测试：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/xX9Q/1740X1217/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_221436_271.png" alt="1740X1217/微信图片_2025-07-20_221436_271.png"></p>
+<p><img src="/images/xss/02-register.png" alt="注册账号"></p>
 <p>注册后，登录成功：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/2HVZ/2560X1347/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_221819_527.png" alt="2560X1347/微信图片_2025-07-20_221819_527.png"></p>
+<p><img src="/images/xss/03-login-success.png" alt="登录成功"></p>
 <p>在个人中心处，有文件上传点，立马开整：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/ZdRw/1074X549/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_221828_039.jpg" alt="1074X549/微信图片_2025-07-20_221828_039.jpg"></p>
+<p><img src="/images/xss/04-upload-point.jpg" alt="个人中心文件上传点"></p>
 <p>正常上传，测试接口是否正常：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/5Mwt/1777X908/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222047_864.png" alt="1777X908/微信图片_2025-07-20_222047_864.png"></p>
+<p><img src="/images/xss/05-upload-ok.png" alt="正常上传图片"></p>
 <p>尝试更改后缀名，MIME和文件内容不变，发现此处为后缀名白名单校验，仅允许上传JPG和PNG格式：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/Ddee/1791X903/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222055_680.png" alt="1791X903/微信图片_2025-07-20_222055_680.png"></p>
+<p><img src="/images/xss/06-extension-check.png" alt="后缀名白名单校验"></p>
 <p>尝试进行绕过，未成功（因此处重点讲解xss，故不详细展开）</p>
 <p>正当我一筹莫展时，看了看首页，查看刚刚正常返回的图片，发现刚刚上传的图片名称被重命名，基于必须展示图片这一必须条件，故后缀名一定固定：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/zTa4/2560X1347/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222102_737.png" alt="2560X1347/微信图片_2025-07-20_222102_737.png"></p>
+<p><img src="/images/xss/07-renamed.png" alt="上传后图片被重命名"></p>
 <p>猜想可以通过此处构造闭合进行存储xss。回到yakit，再进行测试，发现输入”文件名.1png”无法进行上传：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/ZmAG/1718X818/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222108_129.png" alt="1718X818/微信图片_2025-07-20_222108_129.png"></p>
+<p><img src="/images/xss/08-dot-in-name-failed.png" alt="文件名注入点上传失败"></p>
 <p><font color="red">大胆猜想后端逻辑：</font></p>
 <p>刚刚输入的文件名为“微信图片_20250112115118.png”</p>
 <p>1.服务端提取全部字符串并定位第一个（.）的位置，将其前面的字符字符串视为文件名并重命名；</p>
 <p>2.提取最后一个（.）位置，将其后的字符串识别为”文件格式”并进行白名单校验；</p>
 <p>3.每次提取后都是对原字符串进行替换，而不是“拼接”。</p>
 <p>如果此时再加入第三个点，那么中间的字符串将会可控，从而导致标签“逃逸”的发生。<br>来尝试验证一下刚刚的猜想，更改数据包中的文件名称为”微信图片_20250112115118.png”，上传成功：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/khkV/2156X1073/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222112_777.png" alt="2156X1073/微信图片_2025-07-20_222112_777.png"></p>
+<p><img src="/images/xss/09-third-dot-upload.png" alt="构造第三个点上传成功"></p>
 <p>返回前端查看，我们的猜想验证成功：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/oSZh/2431X881/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222126_712.png" alt="2431X881/微信图片_2025-07-20_222126_712.png"></p>
+<p><img src="/images/xss/10-verify-success.png" alt="前端验证成功"></p>
 <p>接下来就简单了，产生闭合，构造新的onerror属性进行利用。</p>
 <p>尝试了一会，payload为：</p>
 <figure class="highlight html"><table><tr><td class="code"><pre><span class="line">&quot;1.html&quot;onError=this.src=&quot;http://xxxx/xx/xx/xxxxx/xxx/images/xxxx.png&quot;</span><br><span class="line">(为保证测试无危害系统，此处png为系统内的图片，做了脱敏处理)</span><br></pre></td></tr></table></figure>
 
 <p>成功上传：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/UQ2f/1807X927/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222121_738.png" alt="1807X927/微信图片_2025-07-20_222121_738.png"></p>
+<p><img src="/images/xss/11-payload-upload.png" alt="payload 上传成功"></p>
 <p>前端查看源代码，发现成功插入：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/oSZh/2431X881/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222126_712.png" alt="2431X881/微信图片_2025-07-20_222126_712.png"></p>
+<p><img src="/images/xss/12-source-code.png" alt="前端源码中成功插入"></p>
 <p>基于浏览器特性，如果出现两个Onerror，将会优先执行第一个(这里以自己的服务器靶场环境演示):</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/KtaE/2406X1377/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222131_417.png" alt="2406X1377/微信图片_2025-07-20_222131_417.png"></p>
+<p><img src="/images/xss/13-two-onerror.png" alt="两个 onerror 的演示"></p>
 <p>查看页面，发现成功执行，DOM树也成功将第一个Onerror构建，个人头像处图片也成功加载：</p>
-<p><img src="https://tc.z.wiki/autoupload/f/wsT1loYe6f3qK6o10P8VM9iO_OyvX7mIgxFBfDMDErs/20250720/l9Yl/2560X1347/%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_2025-07-20_222135_657.png" alt="2560X1347/微信图片_2025-07-20_222135_657.png"></p>
+<p><img src="/images/xss/14-executed.png" alt="成功执行并加载图片"></p>
 <hr>
 <p><strong>0x03 写在最后</strong></p>
 <p>  总的来说，整体思路并不复杂，但仍然有几个关键点，如：浏览器的解析特性、变量是否可控等。希望大家以后不要急于求成，而是深入漏洞原理，了解机制特性，这样才能更进一步！</p>
@@ -119,7 +119,7 @@ blockquote {
 <span id="more"></span>
 <p>在公司有好几次的这种感觉，回到家后我对着镜子掰开眼皮查看。<br>众所周知，我是一个对人体结构非常没有文化臭打电脑的。<br>当我掰开眼皮发现眼睑的角落有一个圆圆小小洞凸起</p>
 <p>“我擦，眼睛这还长痘痘，怪不得卡的我疼，还挺大的！”<br>正当我觉得查明了“病因”将手洗后准备离开时，越想越不对，又扒开右眼皮<br>“噫～，右边也有？？”</p>
-<p> 回过神后我唯一的理性反应过来，这玩意对称生长，应该不是痘痘。这是泪腺相关的吧，排出眼泪保持湿润的洞。我从来没见过这玩意呢，哈哈<br> <img src="https://tc-new.z.wiki/autoupload/f/4Hm00T1yIPBabYU4tH1rjkQiWZYguW39DHtOBOvIHxKyl5f0KlZfm6UsKj-HyTuv/20250910/m7O6/2534X1432/3c9b1e8005d8a8bcff33f607de123f5d.jpg" alt="2534X1432/3c9b1e8005d8a8bcff33f607de123f5d.jpg"><br> &emsp;&emsp;查了查资料，发现和我说的完全相反。原来这玩意是泪点，不是分泌泪水，而是排开泪水，当泪腺产生泪水后，还没来得及流下脸颊会来道泪点处，泪小管会将收集的眼泪往鼻子里排出，这样我们的人眼就可以看清晰东西了，所以这也是为什么人哭的时候总要流很多鼻涕。并且泪点不只有一个，而是上下眼睑都有<br> <img src="https://tc.z.wiki/autoupload/f/4Hm00T1yIPBabYU4tH1rjkQiWZYguW39DHtOBOvIHxKyl5f0KlZfm6UsKj-HyTuv/20250910/h1nb/474X354/OIP-C.qi-FPVL-fYO_pMcy6mVN6gHaFi.webp" alt="474X354/OIP-C.qi-FPVL-fYO_pMcy6mVN6gHaFi.webp"><br>&emsp;&emsp;发现大家都跟我一样逆天，那我就放心了：<br><img src="https://tc-new.z.wiki/autoupload/f/4Hm00T1yIPBabYU4tH1rjkQiWZYguW39DHtOBOvIHxKyl5f0KlZfm6UsKj-HyTuv/20250910/60d3/1650X1654/5669176769729e9d682fee5ef873b557.jpg" alt="1650X1654/5669176769729e9d682fee5ef873b557.jpg"></p>
+<p> 回过神后我唯一的理性反应过来，这玩意对称生长，应该不是痘痘。这是泪腺相关的吧，排出眼泪保持湿润的洞。我从来没见过这玩意呢，哈哈<br> <img src="/images/eye/eye-hole.jpg" alt="掰开眼皮看到的眼睑小洞"><br> &emsp;&emsp;查了查资料，发现和我说的完全相反。原来这玩意是泪点，不是分泌泪水，而是排开泪水，当泪腺产生泪水后，还没来得及流下脸颊会来道泪点处，泪小管会将收集的眼泪往鼻子里排出，这样我们的人眼就可以看清晰东西了，所以这也是为什么人哭的时候总要流很多鼻涕。并且泪点不只有一个，而是上下眼睑都有<br> <img src="/images/eye/tear-point.webp" alt="泪点示意图"><br>&emsp;&emsp;发现大家都跟我一样逆天，那我就放心了：<br><img src="/images/eye/question.jpg" alt="大家都跟我一样逆天"></p>
 ]]></content>
       <categories>
         <category>杂碎碎</category>
