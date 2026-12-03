@@ -42,8 +42,9 @@ blockquote {
   padding-left: 15px;
 }
 </style>
-
+<blockquote>
 <p>Java 反射是一种<strong>在运行时检查和操作类型</strong>的机制。程序可以通过 <code>Class</code> 对象获取类型的字段、方法、构造器等信息，并读取或修改字段、调用方法、创建实例。</p>
+</blockquote>
 <span id="more"></span>
 
 <h2 id="一、什么是反射"><a href="#一、什么是反射" class="headerlink" title="一、什么是反射"></a>一、什么是反射</h2><blockquote>
