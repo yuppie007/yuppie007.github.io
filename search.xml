@@ -34,6 +34,183 @@ blockquote {
       </tags>
   </entry>
   <entry>
+    <title>java反射</title>
+    <url>/2026/12/03/java%E5%8F%8D%E5%B0%84/</url>
+    <content><![CDATA[<style>
+blockquote {
+  border-left: 4px solid #e66d6dff;
+  padding-left: 15px;
+}
+</style>
+
+<p>Java 反射是一种<strong>在运行时检查和操作类型</strong>的机制。程序可以通过 <code>Class</code> 对象获取类型的字段、方法、构造器等信息，并读取或修改字段、调用方法、创建实例。</p>
+<span id="more"></span>
+
+<h2 id="一、什么是反射"><a href="#一、什么是反射" class="headerlink" title="一、什么是反射"></a>一、什么是反射</h2><blockquote>
+<p>补充：反射默认受访问控制限制；要访问 <strong>private</strong> 成员，需要先调用 <code>setAccessible(true)</code></p>
+</blockquote>
+<p><img src="/images/java-reflection/01-reflect-concept.png" alt="反射概念"></p>
+<h3 id="Java-文件的运行原理"><a href="#Java-文件的运行原理" class="headerlink" title="Java 文件的运行原理"></a>Java 文件的运行原理</h3><p><img src="/images/java-reflection/02-java-run.png" alt="java 文件运行原理"></p>
+<p>Java 源码经 <code>javac</code> 编译成 <code>.class</code> 文件后，文件中仍然保存着<strong>类名、字段名、方法名、参数类型</strong>等信息，以及方法的字节码。</p>
+<p>JVM 加载一个类时，会读取它的类定义并建立运行时需要的类型信息，同时创建并关联一个代表该类型的 <code>Class</code> 对象。Java 程序正是通过这个对象来查询类的结构。</p>
+<p>例如：先通过 <code>User.class</code> 拿到代表 <code>User</code> 类型的 <code>Class</code> 对象，再用 <code>getMethod(&quot;sayHello&quot;)</code> 找到方法、得到 <code>Method</code> 对象，最后调用 <code>method.invoke(user)</code>，就能在 <code>user</code> 对象上执行这个方法。</p>
+<p>读取字段、修改字段、调用构造器也是同样的套路：<strong>先用 <code>Class</code> 找到对应的成员，再通过反射 API 请求执行相应操作</strong>。</p>
+<blockquote>
+<p><strong>这种在程序运行时查询类的结构，并据此操作对象的机制，就是反射。</strong></p>
+</blockquote>
+<h3 id="反射原理"><a href="#反射原理" class="headerlink" title="反射原理"></a>反射原理</h3><p><img src="/images/java-reflection/03-reflection-principle.png" alt="反射原理"></p>
+<p>反射的本质是：程序拿到 <code>Class</code> 这个”类说明书”后，<strong>反过来</strong>按名字去查字段、方法、构造器，再直接操作它们。</p>
+<h2 id="二、反射-API-所在的包"><a href="#二、反射-API-所在的包" class="headerlink" title="二、反射 API 所在的包"></a>二、反射 API 所在的包</h2><p>反射相关的类基本都位于 <code>java.lang.reflect</code> 包中：</p>
+<p><img src="/images/java-reflection/04-reflect-package.png" alt="java.lang.reflect 包"></p>
+<h2 id="三、获取-Class-对象的四种方式"><a href="#三、获取-Class-对象的四种方式" class="headerlink" title="三、获取 Class 对象的四种方式"></a>三、获取 Class 对象的四种方式</h2><ol>
+<li><code>Class.forName(&quot;全类名&quot;)</code> —— 最常用</li>
+<li><code>类名.class</code></li>
+<li><code>对象.getClass()</code></li>
+<li>通过类加载器：<code>类加载器.loadClass(&quot;全类名&quot;)</code>；基本类型可直接写 <code>int.class</code></li>
+</ol>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line">Class&lt;?&gt; c1 = Class.forName(<span class="string">&quot;org.example.user.User&quot;</span>);                 <span class="comment">// ①</span></span><br><span class="line">Class&lt;?&gt; c2 = User.class;                                             <span class="comment">// ②</span></span><br><span class="line">Class&lt;?&gt; c3 = <span class="keyword">new</span> <span class="title class_">User</span>().getClass();                                  <span class="comment">// ③</span></span><br><span class="line">Class&lt;?&gt; c4 = ClassLoader.getSystemClassLoader().loadClass(<span class="string">&quot;org.example.user.User&quot;</span>); <span class="comment">// ④</span></span><br><span class="line">Class&lt;?&gt; c5 = <span class="type">int</span>.class;                                              <span class="comment">// 基本类型也有 Class 对象</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="补充：为什么不能-new-Class-？"><a href="#补充：为什么不能-new-Class-？" class="headerlink" title="补充：为什么不能 new Class()？"></a>补充：为什么不能 <code>new Class()</code>？</h3><p>按面向对象的习惯，创建对象就是 <code>new</code> 一个：</p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line"><span class="type">Class</span> <span class="variable">test</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">Class</span>();   <span class="comment">// ❌ 编译报错</span></span><br></pre></td></tr></table></figure>
+
+<p><img src="/images/java-reflection/05-new-class-error.png" alt="new Class() 编译报错"></p>
+<p>报错的原因是：**<code>java.lang.Class</code> 没有对外公开的构造器**（构造器被 <code>private</code> 修饰），<code>Class</code> 对象由 JVM 在加载类时创建，不允许程序员手动 <code>new</code>。</p>
+<p><img src="/images/java-reflection/06-class-private-constructor.png" alt="Class 的构造器是 private"></p>
+<p>所以要理清一个逻辑：上面四种方式**不是”因为不能 new 所以只能这么写”**，而是”<strong>去拿 JVM 已经建好的那个 <code>Class</code> 对象</strong>“。这两件事是并列的事实，不是因果关系。</p>
+<blockquote>
+<p>补充：<code>Class.forName()</code> 默认会<strong>触发类的初始化</strong>（执行 <code>static</code> 代码块）；而 <code>ClassLoader.loadClass()</code> 默认<strong>不会</strong>。这个区别在后续讲类加载时会很重要。</p>
+</blockquote>
+<h2 id="四、获取成员变量-Field"><a href="#四、获取成员变量-Field" class="headerlink" title="四、获取成员变量 Field"></a>四、获取成员变量 Field</h2><p><code>Field</code> 类位于 <code>java.lang.reflect</code> 包中（注意：<code>Field</code> 是<strong>类</strong>，不是包）。</p>
+<p><img src="/images/java-reflection/07-field-methods.png" alt="Field 常用方法"></p>
+<blockquote>
+<p>说明：以下示例中的反射调用都可能抛出受检异常（如 <code>ClassNotFoundException</code>、<code>IllegalAccessException</code>、<code>InvocationTargetException</code>），示例默认写在 <code>throws Exception</code> 的方法里。</p>
+</blockquote>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line">Class&lt;?&gt; aClass = Class.forName(<span class="string">&quot;org.example.user.User&quot;</span>);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 1) 获取全部成员变量</span></span><br><span class="line">Field[] fields = aClass.getDeclaredFields();</span><br><span class="line"><span class="keyword">for</span> (Field field : fields) &#123;</span><br><span class="line">    System.out.println(field);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 2) 获取指定成员变量</span></span><br><span class="line"><span class="type">Field</span> <span class="variable">nameField</span> <span class="operator">=</span> aClass.getDeclaredField(<span class="string">&quot;name&quot;</span>);</span><br><span class="line">System.out.println(nameField.getName());   <span class="comment">// 变量名：name</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 3) 读取 / 修改字段的值</span></span><br><span class="line"><span class="type">User</span> <span class="variable">user</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">User</span>();</span><br><span class="line">user.setName(<span class="string">&quot;张三&quot;</span>);</span><br><span class="line"></span><br><span class="line">nameField.setAccessible(<span class="literal">true</span>);             <span class="comment">// 私有字段必须先开放访问，否则抛 IllegalAccessException</span></span><br><span class="line">System.out.println(nameField.get(user));   <span class="comment">// 张三</span></span><br><span class="line">nameField.set(user, <span class="string">&quot;李四&quot;</span>);</span><br><span class="line">System.out.println(user.getName());        <span class="comment">// 李四</span></span><br></pre></td></tr></table></figure>
+
+<p>常用方法小结：</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>getDeclaredFields()</code></td>
+<td>本类声明的所有字段（含 private）</td>
+</tr>
+<tr>
+<td><code>getDeclaredField(String)</code></td>
+<td>本类中指定名称的字段</td>
+</tr>
+<tr>
+<td><code>getName()</code></td>
+<td>获取字段名</td>
+</tr>
+<tr>
+<td><code>get(Object)</code> &#x2F; <code>set(Object, Object)</code></td>
+<td>读取 &#x2F; 修改某个对象上的字段值</td>
+</tr>
+<tr>
+<td><code>setAccessible(true)</code></td>
+<td>允许访问 private 成员</td>
+</tr>
+</tbody></table>
+<h2 id="五、获取成员方法-Method"><a href="#五、获取成员方法-Method" class="headerlink" title="五、获取成员方法 Method"></a>五、获取成员方法 Method</h2><p><img src="/images/java-reflection/08-method-methods.png" alt="Method 常用方法"></p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line">Class&lt;?&gt; aClass = Class.forName(<span class="string">&quot;org.example.user.User&quot;</span>);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 1) 获取全部成员方法</span></span><br><span class="line">Method[] methods = aClass.getDeclaredMethods();</span><br><span class="line"><span class="keyword">for</span> (Method method : methods) &#123;</span><br><span class="line">    System.out.println(method);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 2) 获取指定方法（方法名 + 参数类型）</span></span><br><span class="line"><span class="type">Method</span> <span class="variable">setName</span> <span class="operator">=</span> aClass.getDeclaredMethod(<span class="string">&quot;setName&quot;</span>, String.class);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 3) 调用方法：invoke(执行对象, 参数...)</span></span><br><span class="line"><span class="type">User</span> <span class="variable">user</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">User</span>();</span><br><span class="line">setName.invoke(user, <span class="string">&quot;hello&quot;</span>);</span><br><span class="line">System.out.println(user.getName());   <span class="comment">// hello</span></span><br></pre></td></tr></table></figure>
+
+<p><code>invoke</code> 属于 <code>Method</code> 类，用来执行方法并返回其返回值：</p>
+<ul>
+<li>第一个参数：<strong>执行该方法的对象</strong>；</li>
+<li>后面的参数：<strong>该方法的实参</strong>；</li>
+<li>如果调用的是<strong>静态方法</strong>，第一个参数传 <code>null</code> 即可（静态方法不需要实例）。</li>
+</ul>
+<h3 id="getMethod-与-getDeclaredMethod-的区别"><a href="#getMethod-与-getDeclaredMethod-的区别" class="headerlink" title="getMethod 与 getDeclaredMethod 的区别"></a><code>getMethod</code> 与 <code>getDeclaredMethod</code> 的区别</h3><p>这是最容易混淆的地方：</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>能拿到的成员</th>
+<th>是否包含父类继承的</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>getMethod(...)</code></td>
+<td>只能 <strong>public</strong></td>
+<td>✅ 包含</td>
+</tr>
+<tr>
+<td><code>getDeclaredMethod(...)</code></td>
+<td>本类声明的<strong>全部</strong>（含 private）</td>
+<td>❌ 不包含</td>
+</tr>
+<tr>
+<td><code>getMethods()</code> &#x2F; <code>getDeclaredMethods()</code></td>
+<td>同上，返回数组</td>
+<td>同上</td>
+</tr>
+</tbody></table>
+<p>调用<strong>私有方法</strong>同样需要先 <code>setAccessible(true)</code>：</p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line"><span class="type">Method</span> <span class="variable">secret</span> <span class="operator">=</span> aClass.getDeclaredMethod(<span class="string">&quot;secretMethod&quot;</span>);</span><br><span class="line">secret.setAccessible(<span class="literal">true</span>);</span><br><span class="line">secret.invoke(user);</span><br></pre></td></tr></table></figure>
+
+<h2 id="六、获取构造方法-Constructor"><a href="#六、获取构造方法-Constructor" class="headerlink" title="六、获取构造方法 Constructor"></a>六、获取构造方法 Constructor</h2><p><img src="/images/java-reflection/09-constructor-methods.png" alt="Constructor 常用方法"></p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line">Class&lt;?&gt; aClass = Class.forName(<span class="string">&quot;org.example.user.User&quot;</span>);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 1) 获取全部构造方法</span></span><br><span class="line">Constructor&lt;?&gt;[] constructors = aClass.getDeclaredConstructors();</span><br><span class="line"><span class="keyword">for</span> (Constructor&lt;?&gt; constructor : constructors) &#123;</span><br><span class="line">    System.out.println(constructor);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 2) 获取指定构造方法（参数类型）</span></span><br><span class="line">Constructor&lt;?&gt; constructor = aClass.getDeclaredConstructor(String.class);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 3) 通过构造方法创建对象</span></span><br><span class="line"><span class="type">User</span> <span class="variable">u</span> <span class="operator">=</span> (User) constructor.newInstance(<span class="string">&quot;aa&quot;</span>);</span><br><span class="line">System.out.println(u);</span><br></pre></td></tr></table></figure>
+
+<h2 id="七、用反射调用-Runtime-exec-弹出计算器"><a href="#七、用反射调用-Runtime-exec-弹出计算器" class="headerlink" title="七、用反射调用 Runtime.exec 弹出计算器"></a>七、用反射调用 <code>Runtime.exec</code> 弹出计算器</h2><p>先看普通写法：</p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line">Runtime.getRuntime().exec(<span class="string">&quot;open -a Calculator&quot;</span>);</span><br></pre></td></tr></table></figure>
+
+<p>用反射实现，思路是：拿到 <code>Runtime</code> 类 → 调用静态方法 <code>getRuntime()</code> 得到实例 → 再调用 <code>exec</code>：</p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line"><span class="keyword">public</span> <span class="keyword">static</span> <span class="keyword">void</span> <span class="title function_">main</span><span class="params">(String[] args)</span> <span class="keyword">throws</span> Exception &#123;</span><br><span class="line">    <span class="comment">// 1. 获取 Runtime 类</span></span><br><span class="line">    Class&lt;?&gt; runtimeClass = Class.forName(<span class="string">&quot;java.lang.Runtime&quot;</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 获取静态方法 getRuntime</span></span><br><span class="line">    <span class="type">Method</span> <span class="variable">getRuntime</span> <span class="operator">=</span> runtimeClass.getMethod(<span class="string">&quot;getRuntime&quot;</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 3. 调用静态方法（第一个参数传 null），得到 Runtime 对象</span></span><br><span class="line">    <span class="type">Object</span> <span class="variable">runtime</span> <span class="operator">=</span> getRuntime.invoke(<span class="literal">null</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 4. 获取 exec(String) 方法</span></span><br><span class="line">    <span class="type">Method</span> <span class="variable">exec</span> <span class="operator">=</span> runtimeClass.getMethod(<span class="string">&quot;exec&quot;</span>, String.class);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 5. 调用 exec，执行命令</span></span><br><span class="line">    <span class="type">Process</span> <span class="variable">process</span> <span class="operator">=</span> (Process) exec.invoke(runtime, <span class="string">&quot;open -a Calculator&quot;</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 6. 等待进程结束，打印退出码</span></span><br><span class="line">    System.out.println(<span class="string">&quot;进程退出码：&quot;</span> + process.waitFor());</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<ul>
+<li><code>waitFor()</code> 会抛 <code>InterruptedException</code>（受检异常），所以 <code>main</code> 必须写 <code>throws Exception</code>。</li>
+<li>命令因系统而异：macOS 用 <code>open -a Calculator</code>，Windows 用 <code>calc</code>，Linux 用 <code>gnome-calculator</code>。</li>
+</ul>
+</blockquote>
+<p>运行结果：</p>
+<p><img src="/images/java-reflection/10-runtime-result.png" alt="运行结果"></p>
+<h2 id="八、小结"><a href="#八、小结" class="headerlink" title="八、小结"></a>八、小结</h2><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>入口</th>
+<th>常用方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>拿到类</td>
+<td><code>Class.forName</code> &#x2F; <code>类.class</code> &#x2F; <code>getClass()</code></td>
+<td><code>getDeclaredFields/Methods/Constructors</code></td>
+</tr>
+<tr>
+<td>操作字段</td>
+<td><code>Field</code></td>
+<td><code>getName</code>、<code>get</code>、<code>set</code>、<code>setAccessible</code></td>
+</tr>
+<tr>
+<td>操作方法</td>
+<td><code>Method</code></td>
+<td><code>getName</code>、<code>invoke</code>、<code>setAccessible</code></td>
+</tr>
+<tr>
+<td>创建对象</td>
+<td><code>Constructor</code></td>
+<td><code>newInstance</code>、<code>setAccessible</code></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>反射是很多框架（Spring、MyBatis 等）的底层基础，也是后续理解序列化、动态代理、内存马等内容的前提。</p>
+</blockquote>
+]]></content>
+      <categories>
+        <category>web安全</category>
+      </categories>
+      <tags>
+        <tag>java</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>【技术分享】记一次另类的存储xss实战挖掘</title>
     <url>/2025/07/19/%E3%80%90%E6%8A%80%E6%9C%AF%E5%88%86%E4%BA%AB%E3%80%91%E8%AE%B0%E4%B8%80%E6%AC%A1%E5%8F%A6%E7%B1%BB%E7%9A%84%E5%AD%98%E5%82%A8xss%E5%AE%9E%E6%88%98%E6%8C%96%E6%8E%98/</url>
     <content><![CDATA[<style>
